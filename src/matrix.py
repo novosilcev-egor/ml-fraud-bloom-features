@@ -1,9 +1,14 @@
 """Слой 2: сборка матрицы признаков конкретного эксперимента из кандидатов слоя 1
-(применение d_features.resolution, вычет forbidden_as_features, extra_features)."""
+(применение d_features.resolution, вычет forbidden_as_features и ключей extra_features.keys,
+признаки фильтров extra_features.features).
+
+Базовая матрица строится один раз; признаки фильтров строятся отдельно для каждого сплита
+(правило 7) и присоединяются к его строкам через attach_filter_features."""
 
 import pandas as pd
 
 from src.families import expand_feature_list, get_forbidden_columns
+from src.keys import key_columns
 
 
 def _dedup_minus_forbidden(columns: list[str], forbidden: set[str]) -> list[str]:
@@ -17,10 +22,14 @@ def _dedup_minus_forbidden(columns: list[str], forbidden: set[str]) -> list[str]
     return result
 
 
-def model_feature_columns(config: dict) -> tuple[list[str], list[str]]:
-    features = config["features"]
-    forbidden = set(get_forbidden_columns(config))
+def filter_feature_columns(config: dict) -> list[str]:
+    """Признаки на фильтрах (04 §8.2): имена словаря extra_features.features, все числовые (0/1/NaN)."""
     extra = config.get("extra_features") or {}
+    return list(extra.get("features") or {})
+
+
+def _base_feature_columns(config: dict) -> tuple[list[str], list[str]]:
+    features = config["features"]
 
     numeric = expand_feature_list(features["numeric"], config)
     categorical = expand_feature_list(features["categorical"], config)
@@ -32,10 +41,19 @@ def model_feature_columns(config: dict) -> tuple[list[str], list[str]]:
             numeric.append(col + "Norm")
         elif resolution != "excluded":
             raise ValueError(f"{col}: неизвестная резолюция {resolution!r}")
+    return numeric, categorical
 
-    numeric.extend(extra.get("numeric", []))
-    categorical.extend(extra.get("categorical", []))
 
+def _forbidden(config: dict) -> set[str]:
+    # ключи — служебные колонки; эксперимент не может дописать их в forbidden_as_features
+    return set(get_forbidden_columns(config)) | set(key_columns(config))
+
+
+def model_feature_columns(config: dict) -> tuple[list[str], list[str]]:
+    """Полный состав признаков модели: базовые + признаки фильтров в конце numeric."""
+    numeric, categorical = _base_feature_columns(config)
+    numeric.extend(filter_feature_columns(config))
+    forbidden = _forbidden(config)
     return _dedup_minus_forbidden(numeric, forbidden), _dedup_minus_forbidden(categorical, forbidden)
 
 
@@ -61,7 +79,10 @@ def normalize_categorical_column(s: pd.Series, fill_value: str) -> pd.Series:
 
 
 def build_matrix(df: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, list[str]]:
+    """Базовая матрица (без признаков фильтров — они зависят от сплита)."""
     numeric, categorical = model_feature_columns(config)
+    filter_features = set(filter_feature_columns(config))
+    numeric = [col for col in numeric if col not in filter_features]
     fill_value = config["features"]["categorical_fill"]
 
     X = df[numeric + categorical].copy()
@@ -69,3 +90,16 @@ def build_matrix(df: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, list[str
         X[col] = normalize_categorical_column(X[col], fill_value)
 
     return X, categorical
+
+
+def attach_filter_features(X: pd.DataFrame, features: pd.DataFrame, config: dict) -> pd.DataFrame:
+    """Присоединяет признаки фильтров сплита к строкам X (индексы должны совпадать поэлементно)."""
+    expected = filter_feature_columns(config)
+    if list(features.columns) != expected:
+        raise ValueError(f"признаки фильтров {list(features.columns)} не совпадают с extra_features.features {expected}")
+    if not X.index.equals(features.index):
+        raise ValueError("индексы строк матрицы и признаков фильтров не совпадают")
+    overlap = set(expected) & set(X.columns)
+    if overlap:
+        raise ValueError(f"признаки фильтров уже есть в базовой матрице: {sorted(overlap)}")
+    return pd.concat([X, features.astype("float64")], axis=1)

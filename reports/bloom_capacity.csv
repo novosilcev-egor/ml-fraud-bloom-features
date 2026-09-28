@@ -1,0 +1,12 @@
+filter,family,key,n,source,rows_inserted,n_train,n_test
+F:cid,F,cid,1740,train isFraud=1,20663,,
+F:caid,F,caid,3052,train isFraud=1,12922,,
+F:uid,F,uid,4825,train isFraud=1,12895,,
+F:cid_dev,F,cid_dev,1796,train isFraud=1,3181,,
+F:caid_dev,F,caid_dev,2088,train isFraud=1,3175,,
+S:cid,S,cid,17091,train+test,1097231,13553.0,13244.0
+S:caid,S,caid,51664,train+test,965916,37531.0,34970.0
+S:uid,S,uid,350234,train+test,959878,199070.0,176500.0
+S:cid_email,S,cid_email,52935,train+test,933583,38162.0,35394.0
+S:caid_dev,S,caid_dev,95656,train+test,139431,48652.0,48851.0
+S:uid_dev,S,uid_dev,110427,train+test,137463,56506.0,54112.0

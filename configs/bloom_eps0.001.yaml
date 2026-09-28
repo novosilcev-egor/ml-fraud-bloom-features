@@ -25,6 +25,8 @@ extra_features:
     algorithm: murmurhash3_x64_128
     # seed фильтра выводится детерминированно из глобального seed (base.yaml) и имени фильтра
     per_filter_seed: true
+    # строка, из которой mmh3 с глобальным seed выводит seed фильтра (например "F:cid")
+    seed_template: "{family}:{key}"
 
   capacity:                   # 04 §9.2
     # n = число различных элементов, вставляемых в проходе для сабмита:
