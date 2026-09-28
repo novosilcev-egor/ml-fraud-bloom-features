@@ -1,0 +1,69 @@
+# =====================================================================
+# bloom_eps0.001.yaml — признаки на фильтрах Блума, ε = 0.1%.
+# extends: base.yaml.
+# =====================================================================
+
+extends: base.yaml
+experiment: bloom_eps0.001
+
+# ---------------------------------------------------------------------
+# Признаки на фильтрах (04_entities_eda, §8.2; методика — §9).
+# Все параметры эксперимента — внутри extra_features: файл эксперимента
+# не переопределяет ничего, кроме этого блока.
+# ---------------------------------------------------------------------
+extra_features:
+  structure: bloom          # bloom | exact
+  fpr_f: 0.001                # целевой FPR черных списков F (для exact игнорируется)
+  fpr_s: 0.001                # целевой FPR фильтров «виденных» S (по умолчанию = fpr_f)
+
+  runs:                       # 04 §9.5
+    cv: true
+    holdout: false
+    submit: false
+
+  hashing:                    # 04 §9.1
+    algorithm: murmurhash3_x64_128
+    # seed фильтра выводится детерминированно из глобального seed (base.yaml) и имени фильтра
+    per_filter_seed: true
+
+  capacity:                   # 04 §9.2
+    # n = число различных элементов, вставляемых в проходе для сабмита:
+    # F — ключи фродовых транзакций всего train; S — ключи train + test.
+    # Размер фильтра фиксирован во всех сплитах.
+    mode: exact_count_submit_pass
+
+  exact_structure:
+    # хеш-таблица 64-битных хешей с открытой адресацией
+    load_factor: 0.5
+
+  # Ключи (04 §1) — служебные колонки: в модель НЕ подаются.
+  # Компонент может быть исходной колонкой или ранее определенным ключом.
+  key_separator: "|"
+  key_undefined: ND
+  keys:
+    cid:       [card1]
+    caid:      [card1, addr1]
+    uid:       [card1, addr1, D1Norm]
+    device_id: [DeviceInfo, id_31, id_33]
+    cid_email: [cid, P_emaildomain]
+    cid_dev:   [cid, device_id]
+    caid_dev:  [caid, device_id]
+    uid_dev:   [uid, device_id]
+
+  filters:
+    F: [cid, caid, uid, cid_dev, caid_dev]           # черные списки (нужны метки, 04 §9.4)
+    S: [cid, caid, uid, cid_email, caid_dev, uid_dev] # «виденные» (без меток)
+
+  # Признаки (04 §8.2). Семантика значений / NaN — docs/bloom_backlog.md, раздел «Состав».
+  features:
+    bl_cid:        {family: blacklist, key: cid}
+    bl_caid:       {family: blacklist, key: caid}
+    bl_uid:        {family: blacklist, key: uid}
+    bl_cid_dev:    {family: blacklist, key: cid_dev}
+    bl_caid_dev:   {family: blacklist, key: caid_dev}
+    ctx_cid_email: {family: context,   base: cid,  pair: cid_email}
+    ctx_caid_dev:  {family: context,   base: caid, pair: caid_dev}
+    ctx_uid_dev:   {family: context,   base: uid,  pair: uid_dev}
+    wl_cid:        {family: whitelist, key: cid}
+    wl_caid:       {family: whitelist, key: caid}
+    wl_uid:        {family: whitelist, key: uid}
