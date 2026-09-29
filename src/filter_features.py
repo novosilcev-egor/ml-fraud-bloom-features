@@ -17,7 +17,7 @@ import pandas as pd
 from src.capacity import filter_capacities
 from src.filter_pass import FilterName, run_filter_pass, stream_hashes
 from src.hashing import FilterHashes, load_or_build_hashes
-from src.splits import month_block
+from src.splits import cv_folds, holdout_split, month_block
 
 
 @dataclass
@@ -71,6 +71,15 @@ def positions_in_train(stream: FilterStream, index: pd.Index) -> np.ndarray:
 
 def submit_eval_positions(stream: FilterStream) -> np.ndarray:
     return stream.n_train + np.arange(len(stream.test_index))
+
+
+def pipeline_splits(train_df: pd.DataFrame, stream: FilterStream, config: dict) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """Сплиты пайплайна в позициях потока: holdout, cv_fold_<i>, submit."""
+    splits = {"holdout": holdout_split(train_df, config)}
+    splits.update({f"cv_fold_{i}": fold for i, fold in enumerate(cv_folds(train_df, config))})
+    positions = {name: (positions_in_train(stream, tr), positions_in_train(stream, ev)) for name, (tr, ev) in splits.items()}
+    positions["submit"] = (np.arange(stream.n_train), submit_eval_positions(stream))
+    return positions
 
 
 def stream_masks(stream: FilterStream, train_pos: np.ndarray, eval_pos: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

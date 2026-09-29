@@ -8,22 +8,14 @@ import argparse
 import copy
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from src.config import load_experiment_config
 from src.data import load_split, sort_by_transaction_dt
 from src.features import build_candidate_features
 from src.filter_diagnostics import train_vs_eval
-from src.filter_features import (
-    FilterStream,
-    positions_in_train,
-    prepare_filter_stream,
-    stream_masks,
-    submit_eval_positions,
-)
+from src.filter_features import FilterStream, pipeline_splits, prepare_filter_stream, stream_masks
 from src.filter_pass import LABEL_DELAY_MODES, run_filter_pass
-from src.splits import cv_folds, holdout_split
 
 DEFAULT_EXPERIMENT_CONFIG = "configs/exact.yaml"
 OUT_SUBDIR = "label_delay_diag"
@@ -34,15 +26,6 @@ def with_label_delay(config: dict, mode: str) -> dict:
     config = copy.deepcopy(config)
     config["extra_features"]["label_delay"]["mode"] = mode
     return config
-
-
-def pipeline_splits(train_df: pd.DataFrame, stream: FilterStream, config: dict) -> dict[str, tuple[np.ndarray, np.ndarray]]:
-    """Сплиты пайплайна в позициях потока: holdout, cv_fold_<i>, submit."""
-    splits = {"holdout": holdout_split(train_df, config)}
-    splits.update({f"cv_fold_{i}": fold for i, fold in enumerate(cv_folds(train_df, config))})
-    positions = {name: (positions_in_train(stream, tr), positions_in_train(stream, ev)) for name, (tr, ev) in splits.items()}
-    positions["submit"] = (np.arange(stream.n_train), submit_eval_positions(stream))
-    return positions
 
 
 def split_diagnostics(stream: FilterStream, splits: dict, config: dict) -> pd.DataFrame:
