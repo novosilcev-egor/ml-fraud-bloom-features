@@ -5,7 +5,8 @@
 позициями обучающей и валидационной частей в координатах потока: для фолдов CV и holdout обе
 части внутри train, для сабмита обучающая часть — весь train, валидационная — весь test.
 Для каждого сплита — отдельный проход (правило 7): F пополняется только фродовыми строками
-обучающей части, на валидационной заморожен."""
+обучающей части, на валидационной заморожен; на обучающей — с блочной задержкой меток по MonthBlock
+(04 §9.4, правило 2), если она включена в конфиге."""
 
 import time
 from dataclasses import dataclass
@@ -16,12 +17,14 @@ import pandas as pd
 from src.capacity import filter_capacities
 from src.filter_pass import FilterName, run_filter_pass, stream_hashes
 from src.hashing import FilterHashes, load_or_build_hashes
+from src.splits import month_block
 
 
 @dataclass
 class FilterStream:
     hashes: FilterHashes                    # train, затем test
     is_fraud: np.ndarray                    # метки по потоку; на test — NaN
+    month_block: np.ndarray                 # MonthBlock по потоку (служебное: задержка меток)
     train_index: pd.Index                   # индексы строк train df (позиции 0..n_train-1 потока)
     test_index: pd.Index                    # индексы строк test df (позиции n_train.. потока)
     capacities: dict[FilterName, int]
@@ -51,6 +54,7 @@ def prepare_filter_stream(train_df: pd.DataFrame, test_df: pd.DataFrame, config:
     return FilterStream(
         hashes=stream_hashes(train, test),
         is_fraud=np.concatenate([y_train, np.full(len(test_df), np.nan)]),
+        month_block=np.concatenate([month_block(df, config).to_numpy(dtype=np.int64) for df in (train_df, test_df)]),
         train_index=train_df.index,
         test_index=test_df.index,
         capacities=filter_capacities(train, test, y_train, config),
@@ -83,7 +87,9 @@ def split_filter_features(
     """Отдельный проход сплита; признаки разрезаются обратно на части train / test."""
     train_mask, eval_mask = stream_masks(stream, train_pos, eval_pos)
     t0 = time.perf_counter()
-    result = run_filter_pass(stream.hashes, stream.is_fraud, train_mask, eval_mask, stream.capacities, config)
+    result = run_filter_pass(
+        stream.hashes, stream.is_fraud, train_mask, eval_mask, stream.month_block, stream.capacities, config
+    )
     seconds = time.perf_counter() - t0
 
     features = result.features

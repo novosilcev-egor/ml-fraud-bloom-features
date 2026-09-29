@@ -34,6 +34,11 @@ extra_features:
     # Размер фильтра фиксирован во всех сплитах.
     mode: exact_count_submit_pass
 
+  label_delay:                # 04 §9.4, правило 2
+    # block — метка обучающей части попадает в F с начала следующего MonthBlock
+    # (длина блока — validation.month_block_days); none — мгновенно (наивный прогон 7a)
+    mode: block
+
   exact_structure:
     # хеш-таблица 64-битных хешей с открытой адресацией
     load_factor: 0.5

@@ -9,6 +9,13 @@
 запрос (ответ «ключ был в фильтре до строки i»), затем вставка. Фильтры независимы, поэтому это
 эквивалентно общему циклу по строкам. Признаки собираются из ответов векторно.
 
+Вставка задается позицией выпуска release: строка вставляется перед запросом строки release.
+Мгновенная вставка (S; F при label_delay.mode = none) — release = i + 1, что совпадает
+с query-then-update. Блочная задержка меток (§9.4, правило 2; label_delay.mode = block): фродовая
+строка обучающей части из блока MonthBlock = b выпускается перед первой строкой блока > b или
+перед первой строкой валидационной части, если та раньше. На валидационной части F заморожен
+и содержит все метки обучающей части.
+
 В режиме bloom рядом с каждым фильтром ведется теневая точная структура на тех же запросах
 и вставках: фактический FPR и точное число различных вставок (n_new фильтра — оценка снизу)."""
 
@@ -65,24 +72,70 @@ def stream_hashes(train: FilterHashes, test: FilterHashes) -> FilterHashes:
 # ---------------------------------------------------------------------
 
 
+# insert_rows — вставляемые строки по возрастанию, release — их позиции выпуска (неубывают):
+# очередь с одним указателем. Хвост очереди вставляется после цикла, чтобы метрики фильтра
+# отражали все вставки прохода.
+
+
 @njit(cache=True)
-def _exact_pass(slots, stats, h1, h2, query_mask, insert_mask, answers):
+def _exact_pass(slots, stats, h1, h2, query_mask, insert_rows, release, answers):
+    ptr = 0
     for i in range(h1.shape[0]):
+        while ptr < insert_rows.shape[0] and release[ptr] <= i:
+            j = insert_rows[ptr]
+            exact_insert(slots, h1[j], h2[j], stats)
+            ptr += 1
         if query_mask[i]:
             answers[i] = exact_query(slots, h1[i], h2[i], stats)
-        if insert_mask[i]:
-            exact_insert(slots, h1[i], h2[i], stats)
+    while ptr < insert_rows.shape[0]:
+        j = insert_rows[ptr]
+        exact_insert(slots, h1[j], h2[j], stats)
+        ptr += 1
 
 
 @njit(cache=True)
-def _bloom_pass(bits, m, k, bstats, slots, estats, h1, h2, query_mask, insert_mask, answers, truth):
+def _bloom_pass(bits, m, k, bstats, slots, estats, h1, h2, query_mask, insert_rows, release, answers, truth):
+    ptr = 0
     for i in range(h1.shape[0]):
+        while ptr < insert_rows.shape[0] and release[ptr] <= i:
+            j = insert_rows[ptr]
+            bloom_insert(bits, m, k, h1[j], h2[j], bstats)
+            exact_insert(slots, h1[j], h2[j], estats)
+            ptr += 1
         if query_mask[i]:
             answers[i] = bloom_query(bits, m, k, h1[i], h2[i])
             truth[i] = exact_query(slots, h1[i], h2[i], estats)
-        if insert_mask[i]:
-            bloom_insert(bits, m, k, h1[i], h2[i], bstats)
-            exact_insert(slots, h1[i], h2[i], estats)
+    while ptr < insert_rows.shape[0]:
+        j = insert_rows[ptr]
+        bloom_insert(bits, m, k, h1[j], h2[j], bstats)
+        exact_insert(slots, h1[j], h2[j], estats)
+        ptr += 1
+
+
+# ---------------------------------------------------------------------
+# Задержка меток (04 §9.4, правило 2)
+# ---------------------------------------------------------------------
+
+LABEL_DELAY_MODES = ("none", "block")
+
+
+def _label_delay_mode(config: dict) -> str:
+    mode = config["extra_features"].get("label_delay", {}).get("mode")
+    if mode not in LABEL_DELAY_MODES:
+        raise ValueError(f"extra_features.label_delay.mode = {mode!r}: поддерживаются {list(LABEL_DELAY_MODES)}")
+    return mode
+
+
+def _release_positions(
+    insert_mask: np.ndarray, month_block: np.ndarray, eval_start: int, delayed: bool
+) -> tuple[np.ndarray, np.ndarray]:
+    """Вставляемые строки и позиции их выпуска. delayed — блочная задержка (только F при mode = block):
+    выпуск перед первой строкой следующего блока, но не позже первой строки валидационной части."""
+    rows = np.flatnonzero(insert_mask)
+    if not delayed:
+        return rows, rows + 1
+    next_block = np.searchsorted(month_block, month_block[rows], side="right")
+    return rows, np.minimum(next_block, eval_start)
 
 
 # ---------------------------------------------------------------------
@@ -126,10 +179,13 @@ def _feature(spec: dict, answers: dict, defined: dict) -> np.ndarray:
 # ---------------------------------------------------------------------
 
 
-def _check_split(hashes: FilterHashes, is_fraud: np.ndarray, train_mask: np.ndarray, eval_mask: np.ndarray) -> int:
-    """Возвращает конец прохода: позиция последней строки eval + 1."""
+def _check_split(
+    hashes: FilterHashes, is_fraud: np.ndarray, train_mask: np.ndarray, eval_mask: np.ndarray, month_block: np.ndarray
+) -> tuple[int, int]:
+    """Возвращает начало и конец валидационной части: позиция первой строки eval и последней + 1."""
     n = hashes.transaction_id.shape[0]
-    for name, a in (("is_fraud", is_fraud), ("train_mask", train_mask), ("eval_mask", eval_mask)):
+    arrays = (("is_fraud", is_fraud), ("train_mask", train_mask), ("eval_mask", eval_mask), ("month_block", month_block))
+    for name, a in arrays:
         if a.shape != (n,):
             raise ValueError(f"{name}: {a.shape[0]} строк, поток: {n} строк")
     if (train_mask & eval_mask).any():
@@ -142,7 +198,10 @@ def _check_split(hashes: FilterHashes, is_fraud: np.ndarray, train_mask: np.ndar
         raise ValueError("строки обучающей части идут позже валидационной — сплит не по времени")
     if np.isnan(is_fraud[train_mask]).any():
         raise ValueError("в обучающей части сплита есть строки без метки")
-    return int(eval_pos[-1]) + 1
+    end = int(eval_pos[-1]) + 1
+    if (np.diff(month_block[:end]) < 0).any():
+        raise ValueError("month_block убывает по потоку — поток не в порядке TransactionDT")
+    return int(eval_pos[0]), end
 
 
 def _fpr_counts(answers: np.ndarray, truth: np.ndarray, queried: np.ndarray) -> dict:
@@ -162,18 +221,22 @@ def run_filter_pass(
     is_fraud: np.ndarray,
     train_mask: np.ndarray,
     eval_mask: np.ndarray,
+    month_block: np.ndarray,
     capacities: dict[FilterName, int],
     config: dict,
 ) -> FilterPass:
     """Проход одного сплита по потоку hashes (stream_hashes).
 
     is_fraud — метки по потоку (на test — NaN); train_mask / eval_mask — обучающая и валидационная
-    части сплита; capacities — из filter_capacities (размер фильтра одинаков во всех сплитах)."""
+    части сплита; month_block — MonthBlock по потоку (задержка меток, §9.4); capacities — из
+    filter_capacities (размер фильтра одинаков во всех сплитах)."""
     extra = config["extra_features"]
     kind = extra["structure"]
+    delay_labels = _label_delay_mode(config) == "block"
     is_fraud = np.asarray(is_fraud, dtype=np.float64)
     train_mask, eval_mask = np.asarray(train_mask, dtype=bool), np.asarray(eval_mask, dtype=bool)
-    end = _check_split(hashes, is_fraud, train_mask, eval_mask)
+    month_block = np.asarray(month_block, dtype=np.int64)
+    eval_start, end = _check_split(hashes, is_fraud, train_mask, eval_mask, month_block)
     _check_features(config)
 
     add_f = train_mask[:end] & (is_fraud[:end] == 1)
@@ -184,6 +247,9 @@ def run_filter_pass(
         name = (family, key)
         h1, h2, def_ = (np.ascontiguousarray(a[:end]) for a in hashes.filters[name])
         insert_mask = def_ & add_f if family == _F else def_
+        insert_rows, release = _release_positions(
+            insert_mask, month_block[:end], eval_start, delayed=delay_labels and family == _F
+        )
         fpr = extra["fpr_f"] if family == _F else extra["fpr_s"]
         structure = make_structure(kind, capacities[name], fpr, config)
         ans = np.zeros(end, dtype=bool)
@@ -193,13 +259,13 @@ def run_filter_pass(
             tru = np.zeros(end, dtype=bool)
             _bloom_pass(
                 structure.bits, structure.m, structure.k, structure.stats,
-                shadow.slots, shadow.stats, h1, h2, def_, insert_mask, ans, tru,
+                shadow.slots, shadow.stats, h1, h2, def_, insert_rows, release, ans, tru,
             )
             truth[name] = tru
             n_distinct = shadow.metrics()["n_new"]
         else:
             assert isinstance(structure, ExactSet)
-            _exact_pass(structure.slots, structure.stats, h1, h2, def_, insert_mask, ans)
+            _exact_pass(structure.slots, structure.stats, h1, h2, def_, insert_rows, release, ans)
             tru = ans
             n_distinct = structure.metrics()["n_new"]
 
