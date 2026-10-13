@@ -39,7 +39,7 @@ def check_against_saved(metrics: pd.DataFrame, saved: pd.DataFrame, split: str) 
         raise ValueError(f"[{split}] фильтры прохода {sorted(got.index)} != сохраненным {sorted(exp.index)}")
     for name in got.index:
         diff = {c: (got.at[name, c], exp.at[name, c]) for c in _SAVED_COUNTERS if got.at[name, c] != exp.at[name, c]}
-        if not np.isclose(got.at[name, "fill"], exp.at[name, "fill"], rtol=0, atol=_FILL_ATOL):
+        if not np.isclose(got.at[name, "fill"], exp.at[name, "fill"], rtol=0, atol=_FILL_ATOL, equal_nan=True):
             diff["fill"] = (got.at[name, "fill"], exp.at[name, "fill"])
         if diff:
             raise ValueError(f"[{split}] {name}: проход не совпадает с сохраненным (пересчитано, сохранено): {diff}")
