@@ -1,0 +1,13 @@
+experiment,run_id,model,train_blocks,valid_block,block,blocks_after_train,mode,pass_split,pass_end_block,auc,n_rows,n_fraud
+bloom,bloom_eps0.01_20260929_123453,cv_fold_0,0-2,3,4,2,frozen,cv_fold_0,5,0.9101464212889627,85303,2962
+bloom,bloom_eps0.01_20260929_123453,cv_fold_0,0-2,3,4,2,updated,cv_fold_1,4,0.9372570712489976,85303,2962
+bloom,bloom_eps0.01_20260929_123453,cv_fold_0,0-2,3,5,3,frozen,cv_fold_0,5,0.8876906946775815,86525,2943
+bloom,bloom_eps0.01_20260929_123453,cv_fold_0,0-2,3,5,3,updated,cv_fold_2,5,0.919343169279506,86525,2943
+bloom,bloom_eps0.01_20260929_123453,cv_fold_1,0-3,4,5,2,frozen,cv_fold_1,5,0.9117303284023918,86525,2943
+bloom,bloom_eps0.01_20260929_123453,cv_fold_1,0-3,4,5,2,updated,cv_fold_2,5,0.9280588599256923,86525,2943
+exact,exact_20260929_104752,cv_fold_0,0-2,3,4,2,frozen,cv_fold_0,5,0.9111427555905609,85303,2962
+exact,exact_20260929_104752,cv_fold_0,0-2,3,4,2,updated,cv_fold_1,4,0.9361648920476704,85303,2962
+exact,exact_20260929_104752,cv_fold_0,0-2,3,5,3,frozen,cv_fold_0,5,0.88930743403783,86525,2943
+exact,exact_20260929_104752,cv_fold_0,0-2,3,5,3,updated,cv_fold_2,5,0.9211337324571287,86525,2943
+exact,exact_20260929_104752,cv_fold_1,0-3,4,5,2,frozen,cv_fold_1,5,0.911704533813811,86525,2943
+exact,exact_20260929_104752,cv_fold_1,0-3,4,5,2,updated,cv_fold_2,5,0.9292276820483476,86525,2943

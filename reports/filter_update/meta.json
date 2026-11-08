@@ -1,0 +1,187 @@
+{
+  "date": "2026-11-08 17:22:57",
+  "git_commit": "ac6d945",
+  "git_dirty": true,
+  "config_path": "configs/filter_update.yaml",
+  "config_git": "3584ece27a2a",
+  "base_config_git": "848bfd580f3a",
+  "config": {
+    "frozen_pass": {
+      "end_block": 5
+    },
+    "experiments": {
+      "bloom": {
+        "run_id": "bloom_eps0.01_20260929_123453",
+        "models": [
+          "cv_fold_0",
+          "cv_fold_1"
+        ]
+      },
+      "exact": {
+        "run_id": "exact_20260929_104752",
+        "models": [
+          "cv_fold_0",
+          "cv_fold_1"
+        ]
+      }
+    },
+    "main_experiment": "bloom",
+    "reference": {
+      "auc_csv": "reports/bloom_grid/auc.csv",
+      "bloom_run_id": "bloom_eps0.01_20260929_123453",
+      "baseline_run_id": "baseline_20260928_150610"
+    },
+    "pairs": [
+      {
+        "model": "cv_fold_0",
+        "block": 4,
+        "updated_pass": "cv_fold_1",
+        "retrain": "cv_fold_1"
+      },
+      {
+        "model": "cv_fold_0",
+        "block": 5,
+        "updated_pass": "cv_fold_2",
+        "retrain": "cv_fold_2"
+      },
+      {
+        "model": "cv_fold_1",
+        "block": 5,
+        "updated_pass": "cv_fold_2",
+        "retrain": "cv_fold_2"
+      }
+    ],
+    "out_dir": "reports/filter_update"
+  },
+  "end_block": 5,
+  "reference": {
+    "auc_csv": "reports/bloom_grid/auc.csv",
+    "bloom_run_id": "bloom_eps0.01_20260929_123453",
+    "baseline_run_id": "baseline_20260928_150610"
+  },
+  "experiments": {
+    "bloom": {
+      "run_id": "bloom_eps0.01_20260929_123453",
+      "models": {
+        "cv_fold_0": {
+          "path": "reports/runs/bloom_eps0.01_20260929_123453/model_cv_fold_0.cbm",
+          "sha256": "14f729a50449c1ba99b54b17c6a0a55c9fd09419c95f024ae8d19c4605a4f68d",
+          "tree_count": 167
+        },
+        "cv_fold_1": {
+          "path": "reports/runs/bloom_eps0.01_20260929_123453/model_cv_fold_1.cbm",
+          "sha256": "16b0ac68d869d7ab7c1f2942401ec36f77b8af388dd07e9e01cb586aa727cf0c",
+          "tree_count": 602
+        }
+      },
+      "fold_blocks": {
+        "cv_fold_0": {
+          "last_train_block": 2,
+          "valid_block": 3
+        },
+        "cv_fold_1": {
+          "last_train_block": 3,
+          "valid_block": 4
+        },
+        "cv_fold_2": {
+          "last_train_block": 4,
+          "valid_block": 5
+        }
+      },
+      "self_check_own_valid_block": {
+        "cv_fold_0": {
+          "valid_block": 3,
+          "auc": 0.9229018221306948,
+          "auc_metrics_json": 0.9229018221306948,
+          "auc_csv": 0.9229018221306948
+        },
+        "cv_fold_1": {
+          "valid_block": 4,
+          "auc": 0.949878185216185,
+          "auc_metrics_json": 0.949878185216185,
+          "auc_csv": 0.949878185216185
+        }
+      },
+      "passes_checked_against_saved": [
+        "cv_fold_0@5",
+        "cv_fold_1@5",
+        "cv_fold_1@valid",
+        "cv_fold_2@valid"
+      ],
+      "pass_seconds": {
+        "cv_fold_0@5": 0.1823444999899948,
+        "cv_fold_1@5": 0.09231412499502767,
+        "cv_fold_1@valid": 0.07551254099234939,
+        "cv_fold_2@valid": 0.09408379100204911
+      },
+      "predict_seconds": 2.552933375030989,
+      "config_path": "configs/bloom_eps0.01.yaml",
+      "config_git": "bf5942fc1cf5"
+    },
+    "exact": {
+      "run_id": "exact_20260929_104752",
+      "models": {
+        "cv_fold_0": {
+          "path": "reports/runs/exact_20260929_104752/model_cv_fold_0.cbm",
+          "sha256": "e2bf450eb9f7abaab7f1a024e2d89cf14179a990ae8ea0e0ddcb0e72c74b79e1",
+          "tree_count": 157
+        },
+        "cv_fold_1": {
+          "path": "reports/runs/exact_20260929_104752/model_cv_fold_1.cbm",
+          "sha256": "238b8acdf6cdb25cc43a43c99c716fba88395c0be7220e52a53a15ff81b294b1",
+          "tree_count": 634
+        }
+      },
+      "fold_blocks": {
+        "cv_fold_0": {
+          "last_train_block": 2,
+          "valid_block": 3
+        },
+        "cv_fold_1": {
+          "last_train_block": 3,
+          "valid_block": 4
+        },
+        "cv_fold_2": {
+          "last_train_block": 4,
+          "valid_block": 5
+        }
+      },
+      "self_check_own_valid_block": {
+        "cv_fold_0": {
+          "valid_block": 3,
+          "auc": 0.921715318589237,
+          "auc_metrics_json": 0.921715318589237,
+          "auc_csv": 0.921715318589237
+        },
+        "cv_fold_1": {
+          "valid_block": 4,
+          "auc": 0.9511336156378924,
+          "auc_metrics_json": 0.9511336156378924,
+          "auc_csv": 0.9511336156378924
+        }
+      },
+      "passes_checked_against_saved": [
+        "cv_fold_0@5",
+        "cv_fold_1@5",
+        "cv_fold_1@valid",
+        "cv_fold_2@valid"
+      ],
+      "pass_seconds": {
+        "cv_fold_0@5": 0.061251958992215805,
+        "cv_fold_1@5": 0.06190720900485758,
+        "cv_fold_1@valid": 0.0496642499929294,
+        "cv_fold_2@valid": 0.07003579101001378
+      },
+      "predict_seconds": 2.5962898330326425,
+      "config_path": "configs/exact.yaml",
+      "config_git": "c7a1e1552a4f"
+    }
+  },
+  "load_seconds": 9.730802125006448,
+  "total_seconds": 28.45209066600364,
+  "peak_memory_bytes": 10536419328,
+  "outputs": [
+    "reports/filter_update/auc_by_block.csv",
+    "reports/filter_update/hypotheses.csv"
+  ]
+}
