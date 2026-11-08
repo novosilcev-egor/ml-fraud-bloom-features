@@ -1,7 +1,7 @@
 {
-  "date": "2026-11-08 17:22:57",
-  "git_commit": "ac6d945",
-  "git_dirty": true,
+  "date": "2026-11-08 19:11:00",
+  "git_commit": "b9144d6",
+  "git_dirty": false,
   "config_path": "configs/filter_update.yaml",
   "config_git": "3584ece27a2a",
   "base_config_git": "848bfd580f3a",
@@ -109,12 +109,12 @@
         "cv_fold_2@valid"
       ],
       "pass_seconds": {
-        "cv_fold_0@5": 0.1823444999899948,
-        "cv_fold_1@5": 0.09231412499502767,
-        "cv_fold_1@valid": 0.07551254099234939,
-        "cv_fold_2@valid": 0.09408379100204911
+        "cv_fold_0@5": 0.1805276670056628,
+        "cv_fold_1@5": 0.0865891669964185,
+        "cv_fold_1@valid": 0.09093816600216087,
+        "cv_fold_2@valid": 0.0877946249966044
       },
-      "predict_seconds": 2.552933375030989,
+      "predict_seconds": 2.4022436660015956,
       "config_path": "configs/bloom_eps0.01.yaml",
       "config_git": "bf5942fc1cf5"
     },
@@ -167,19 +167,19 @@
         "cv_fold_2@valid"
       ],
       "pass_seconds": {
-        "cv_fold_0@5": 0.061251958992215805,
-        "cv_fold_1@5": 0.06190720900485758,
-        "cv_fold_1@valid": 0.0496642499929294,
-        "cv_fold_2@valid": 0.07003579101001378
+        "cv_fold_0@5": 0.05925416699028574,
+        "cv_fold_1@5": 0.06054512500122655,
+        "cv_fold_1@valid": 0.046860458998708054,
+        "cv_fold_2@valid": 0.06522670898993965
       },
-      "predict_seconds": 2.5962898330326425,
+      "predict_seconds": 2.442739584002993,
       "config_path": "configs/exact.yaml",
       "config_git": "c7a1e1552a4f"
     }
   },
-  "load_seconds": 9.730802125006448,
-  "total_seconds": 28.45209066600364,
-  "peak_memory_bytes": 10536419328,
+  "load_seconds": 9.463714541998343,
+  "total_seconds": 27.435267249995377,
+  "peak_memory_bytes": 9508519936,
   "outputs": [
     "reports/filter_update/auc_by_block.csv",
     "reports/filter_update/hypotheses.csv"
