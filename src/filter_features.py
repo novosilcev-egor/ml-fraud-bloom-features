@@ -91,13 +91,16 @@ def stream_masks(stream: FilterStream, train_pos: np.ndarray, eval_pos: np.ndarr
 
 
 def split_filter_features(
-    stream: FilterStream, train_pos: np.ndarray, eval_pos: np.ndarray, config: dict
+    stream: FilterStream, train_pos: np.ndarray, eval_pos: np.ndarray, config: dict, end_block: int | None = None
 ) -> SplitFilterFeatures:
-    """Отдельный проход сплита; признаки разрезаются обратно на части train / test."""
+    """Отдельный проход сплита; признаки разрезаются обратно на части train / test.
+    end_block — конец прохода (run_filter_pass): None — конец валидационной части; продление
+    за нее — только для filter_update (configs/filter_update.yaml)."""
     train_mask, eval_mask = stream_masks(stream, train_pos, eval_pos)
     t0 = time.perf_counter()
     result = run_filter_pass(
-        stream.hashes, stream.is_fraud, train_mask, eval_mask, stream.month_block, stream.capacities, config
+        stream.hashes, stream.is_fraud, train_mask, eval_mask, stream.month_block, stream.capacities, config,
+        end_block=end_block,
     )
     seconds = time.perf_counter() - t0
 

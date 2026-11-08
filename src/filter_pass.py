@@ -2,8 +2,14 @@
 
 Поток — строки train, затем test, в порядке TransactionDT. Для каждого сплита — отдельный
 проход (правило 7): F пополняется только фродовыми строками обучающей части сплита, S — всеми
-строками. Проход обрывается на последней строке валидационной части: признаки строки зависят
-только от более ранних строк, а метрики фильтра отражают его состояние на момент валидации (§9.2).
+строками. По умолчанию проход обрывается на последней строке валидационной части: признаки строки
+зависят только от более ранних строк, а метрики фильтра отражают его состояние на момент валидации (§9.2).
+
+Продление прохода (эксперимент filter_update, 06 §2, режим «заморожен»; бэклог update, задача U2):
+с end_block проход идет до последней строки MonthBlock = end_block. Строки за валидационной частью
+не входят ни в обучающую, ни в валидационную часть: F на них заморожен и содержит метки только
+обучающей части, S пополняется как обычно — меняется только длина прохода, не правила наполнения.
+Значение end_block — из configs/filter_update.yaml; пайплайн обучения его не задает.
 
 Каждый фильтр проходит поток своим njit-циклом по правилу query-then-update: на строке i сначала
 запрос (ответ «ключ был в фильтре до строки i»), затем вставка. Фильтры независимы, поэтому это
@@ -180,9 +186,15 @@ def _feature(spec: dict, answers: dict, defined: dict) -> np.ndarray:
 
 
 def _check_split(
-    hashes: FilterHashes, is_fraud: np.ndarray, train_mask: np.ndarray, eval_mask: np.ndarray, month_block: np.ndarray
+    hashes: FilterHashes,
+    is_fraud: np.ndarray,
+    train_mask: np.ndarray,
+    eval_mask: np.ndarray,
+    month_block: np.ndarray,
+    end_block: int | None = None,
 ) -> tuple[int, int]:
-    """Возвращает начало и конец валидационной части: позиция первой строки eval и последней + 1."""
+    """Возвращает начало валидационной части и конец прохода: позиция первой строки eval и последней
+    строки прохода + 1 (по умолчанию — последней строки eval, с end_block — последней строки этого блока)."""
     n = hashes.transaction_id.shape[0]
     arrays = (("is_fraud", is_fraud), ("train_mask", train_mask), ("eval_mask", eval_mask), ("month_block", month_block))
     for name, a in arrays:
@@ -199,6 +211,14 @@ def _check_split(
     if np.isnan(is_fraud[train_mask]).any():
         raise ValueError("в обучающей части сплита есть строки без метки")
     end = int(eval_pos[-1]) + 1
+    if end_block is not None:
+        if end_block < month_block[end - 1]:
+            raise ValueError(
+                f"end_block = {end_block} раньше блока последней строки валидационной части ({month_block[end - 1]})"
+            )
+        if not (month_block == end_block).any():
+            raise ValueError(f"end_block = {end_block}: в потоке нет строк этого блока")
+        end = int(np.flatnonzero(month_block == end_block)[-1]) + 1
     if (np.diff(month_block[:end]) < 0).any():
         raise ValueError("month_block убывает по потоку — поток не в порядке TransactionDT")
     return int(eval_pos[0]), end
@@ -224,19 +244,22 @@ def run_filter_pass(
     month_block: np.ndarray,
     capacities: dict[FilterName, int],
     config: dict,
+    end_block: int | None = None,
 ) -> FilterPass:
     """Проход одного сплита по потоку hashes (stream_hashes).
 
     is_fraud — метки по потоку (на test — NaN); train_mask / eval_mask — обучающая и валидационная
     части сплита; month_block — MonthBlock по потоку (задержка меток, §9.4); capacities — из
-    filter_capacities (размер фильтра одинаков во всех сплитах)."""
+    filter_capacities (размер фильтра одинаков во всех сплитах); end_block — конец прохода:
+    None — последняя строка валидационной части, иначе — последняя строка этого MonthBlock
+    (не раньше блока последней строки валидационной части; filter_update, 06 §2)."""
     extra = config["extra_features"]
     kind = extra["structure"]
     delay_labels = _label_delay_mode(config) == "block"
     is_fraud = np.asarray(is_fraud, dtype=np.float64)
     train_mask, eval_mask = np.asarray(train_mask, dtype=bool), np.asarray(eval_mask, dtype=bool)
     month_block = np.asarray(month_block, dtype=np.int64)
-    eval_start, end = _check_split(hashes, is_fraud, train_mask, eval_mask, month_block)
+    eval_start, end = _check_split(hashes, is_fraud, train_mask, eval_mask, month_block, end_block)
     _check_features(config)
 
     add_f = train_mask[:end] & (is_fraud[:end] == 1)
