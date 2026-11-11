@@ -1,0 +1,115 @@
+{
+  "date": "2026-11-11 16:12:37",
+  "git_commit": "b9e6018",
+  "git_dirty": true,
+  "config_path": "configs/filter_update.yaml",
+  "config_git": "f888611c3806",
+  "base_config_git": "848bfd580f3a",
+  "diagnostics": {
+    "conditions": [
+      {
+        "feature": "bl_uid",
+        "value": 0
+      },
+      {
+        "feature": "wl_uid",
+        "value": 1
+      }
+    ],
+    "out": "diagnostics.csv"
+  },
+  "end_block": 5,
+  "pairs": [
+    {
+      "model": "cv_fold_0",
+      "block": 4,
+      "updated_pass": "cv_fold_1",
+      "retrain": "cv_fold_1"
+    },
+    {
+      "model": "cv_fold_0",
+      "block": 5,
+      "updated_pass": "cv_fold_2",
+      "retrain": "cv_fold_2"
+    },
+    {
+      "model": "cv_fold_1",
+      "block": 5,
+      "updated_pass": "cv_fold_2",
+      "retrain": "cv_fold_2"
+    }
+  ],
+  "experiments": {
+    "bloom": {
+      "run_id": "bloom_eps0.01_20260929_123453",
+      "fold_blocks": {
+        "cv_fold_0": {
+          "last_train_block": 2,
+          "valid_block": 3
+        },
+        "cv_fold_1": {
+          "last_train_block": 3,
+          "valid_block": 4
+        },
+        "cv_fold_2": {
+          "last_train_block": 4,
+          "valid_block": 5
+        }
+      },
+      "passes_checked_against_saved": [
+        "cv_fold_0@5",
+        "cv_fold_0@valid",
+        "cv_fold_1@5",
+        "cv_fold_1@valid",
+        "cv_fold_2@valid"
+      ],
+      "pass_seconds": {
+        "cv_fold_0@valid": 0.2674609159985266,
+        "cv_fold_0@5": 0.08973733400125639,
+        "cv_fold_1@valid": 0.07484562500030734,
+        "cv_fold_2@valid": 0.08869525000045542,
+        "cv_fold_1@5": 0.08889166700100759
+      },
+      "config_path": "configs/bloom_eps0.01.yaml",
+      "config_git": "bf5942fc1cf5"
+    },
+    "exact": {
+      "run_id": "exact_20260929_104752",
+      "fold_blocks": {
+        "cv_fold_0": {
+          "last_train_block": 2,
+          "valid_block": 3
+        },
+        "cv_fold_1": {
+          "last_train_block": 3,
+          "valid_block": 4
+        },
+        "cv_fold_2": {
+          "last_train_block": 4,
+          "valid_block": 5
+        }
+      },
+      "passes_checked_against_saved": [
+        "cv_fold_0@5",
+        "cv_fold_0@valid",
+        "cv_fold_1@5",
+        "cv_fold_1@valid",
+        "cv_fold_2@valid"
+      ],
+      "pass_seconds": {
+        "cv_fold_0@valid": 0.05258799999865005,
+        "cv_fold_0@5": 0.06340262499725213,
+        "cv_fold_1@valid": 0.07855212499998743,
+        "cv_fold_2@valid": 0.061706417000095826,
+        "cv_fold_1@5": 0.06799562499872991
+      },
+      "config_path": "configs/exact.yaml",
+      "config_git": "c7a1e1552a4f"
+    }
+  },
+  "total_seconds": 23.035540791999665,
+  "peak_memory_bytes": 10355261440,
+  "outputs": [
+    "reports/filter_update/diagnostics.csv"
+  ]
+}
