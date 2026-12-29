@@ -209,6 +209,7 @@ __marimo__/
 # Agents
 CLAUDE.md
 AGENTS.md
+/.claude/
 
 # Ignore all data by default
 data/*
@@ -218,10 +219,6 @@ data/*
 
 # OS generated files
 .DS_Store*
-
-# Test configuration files
-pytest.ini
-tests/
 
 # Run artifacts 
 reports/submissions/
