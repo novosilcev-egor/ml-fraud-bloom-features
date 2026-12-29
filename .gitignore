@@ -205,3 +205,22 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Agents
+CLAUDE.md
+AGENTS.md
+/.claude/
+
+# Ignore all data by default
+data/*
+
+# But track README to preserve folder structure
+!data/README.md
+
+# OS generated files
+.DS_Store*
+
+# Run artifacts 
+reports/submissions/
+reports/runs/
+reports/label_delay_diag/

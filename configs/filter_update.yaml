@@ -1,0 +1,61 @@
+# =====================================================================
+# filter_update.yaml — эксперимент filter_update (notebooks/06_filter_update_setup.ipynb).
+# Оценка сохраненных моделей фолдов без переобучения, не эксперимент обучения:
+# без extends, base.yaml и extra_features не переопределяет.
+# Задает run_id, пары сравнения и эталоны; скрипт — src/run_filter_update.py, выходы — out_dir.
+# =====================================================================
+
+frozen_pass:
+  # Режим «заморожен» (06 §2): проход фолда, на котором обучена модель, продлевается
+  # за его valid-блок до конца этого MonthBlock. 5 — последний полный блок train
+  # (06 §3.3, «Горизонт»): покрывает блоки 4 и 5 всех пар сравнения (06 §3.1).
+  end_block: 5
+
+experiments:
+  # Модели фолдов, которые загружаются и оцениваются без обучения (06 §3.1).
+  # bloom@1% — основной (H1, H3, H4), exact — контроль для H2.
+  bloom:
+    run_id: bloom_eps0.01_20260929_123453
+    models: [cv_fold_0, cv_fold_1]
+  exact:
+    run_id: exact_20260929_104752
+    models: [cv_fold_0, cv_fold_1]
+
+main_experiment: bloom      # Δ_update^bloom (H1), H3, H4; Δ_update^exact — только в H2
+
+reference:
+  # Эталоны «переобучения» (06 §3.1): готовые AUC моделей на собственных valid-блоках,
+  # модели не загружаются. Колонка — auc_<retrain> из пары.
+  auc_csv: reports/bloom_grid/auc.csv
+  bloom_run_id: bloom_eps0.01_20260929_123453
+  baseline_run_id: baseline_20260928_150610
+
+pairs:
+  # Пары сравнения «заморожен / обновляется» (06 §3.1):
+  #   model        — фолд, на котором обучена модель; «заморожен» — его продленный проход;
+  #   block        — оцениваемый MonthBlock (после valid-блока модели);
+  #   updated_pass — фолд, у которого block — валидационный: «обновляется» — его обычный проход;
+  #   retrain      — фолд эталона «переобучения» на block.
+  # Скрипт пары не выводит, а проверяет по реальным сплитам.
+  - {model: cv_fold_0, block: 4, updated_pass: cv_fold_1, retrain: cv_fold_1}
+  - {model: cv_fold_0, block: 5, updated_pass: cv_fold_2, retrain: cv_fold_2}
+  - {model: cv_fold_1, block: 5, updated_pass: cv_fold_2, retrain: cv_fold_2}
+
+out_dir: reports/filter_update
+
+diagnostics:
+  # 06 §3.2 «Диагностика»: для строк блока с feature = value — доля всего фрода блока,
+  # попавшая в эту группу, и доля фрода внутри группы (строки с NaN в признаке не учитываются).
+  # Блоки и режимы — по pairs и моделям experiments; дополнительно считаются блоки обучающей
+  # части и valid-блок модели по ее обычному проходу.
+  # Скрипт — src/run_filter_update_diag.py, выход — out_dir/out.
+  conditions:
+    - {feature: bl_uid, value: 0}
+    - {feature: wl_uid, value: 1}
+  out: diagnostics.csv
+
+figure:
+  # Диаграмма «гантели» по парам pairs (порядок групп — порядок pairs) из out_dir/hypotheses.csv:
+  # стрелка «заморожен» → «обновляется» для main_experiment и контроля, эталоны «переобучения»
+  # (reference) в строке main_experiment. Модуль — src/filter_update_figures.py.
+  path: reports/figures/filter_update_auc_by_block.png

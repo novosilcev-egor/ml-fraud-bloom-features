@@ -1,0 +1,206 @@
+# =====================================================================
+# base.yaml — общие для всех экспериментов решения.
+# Эксперименты (baseline.yaml, bloom_eps*.yaml, exact.yaml) наследуют этот файл
+# и переопределяют ТОЛЬКО блок extra_features.
+# Изменения этого файла — только по согласованию.
+# =====================================================================
+
+seed: 42
+
+paths:
+  data_dir: data
+  train_transaction: data/train_transaction.csv
+  train_identity: data/train_identity.csv
+  test_transaction: data/test_transaction.csv
+  test_identity: data/test_identity.csv
+  reports_dir: reports
+  experiments_log: reports/experiments.md
+  submissions_dir: reports/submissions
+  runs_dir: reports/runs
+  cache_dir: data/cache     # кеш хешей ключей фильтров (вне git)
+
+# ---------------------------------------------------------------------
+# Признаки
+# ---------------------------------------------------------------------
+features:
+  target: isFraud
+
+  # NaN в категориальных колонках → это значение (CatBoost не принимает NaN в cat_features)
+  categorical_fill: missing
+
+  # Служебные колонки: используются для сплитов и оконных построений,
+  # ЗАПРЕЩЕНЫ как признаки модели. Тест на утечку читает этот список.
+  forbidden_as_features:
+    - TransactionID
+    - TransactionDT
+    - TransactionDay
+    - TransactionWeek
+    - MonthBlock
+    - D9              # дубликат TransactionHour (02_feature_eda, §2)
+
+  # Семейства колонок (разворачиваются кодом в списки имён)
+  families:
+    C:            {prefix: C,   range: [1, 14]}
+    V:            {prefix: V,   range: [1, 339]}    # все 339, редукция отклонена (§4)
+    M:            {prefix: M,   range: [1, 9]}
+    id_numeric:   {prefix: id_, range: [1, 11],  zero_pad: 2}
+    id_categorical: {prefix: id_, range: [12, 38], zero_pad: 2}
+
+  numeric:
+    - TransactionAmt
+    - TransactionAmtLog
+    - TransactionNDecimal
+    - TransactionHour       # числовая версия (подаётся и как числовой, и как категориальный, §2)
+    - dist1
+    - dist2
+    - family: C
+    - family: V
+    - family: id_numeric
+    # D-колонки добавляются согласно d_features.resolution ниже
+
+  categorical:
+    - ProductCD
+    - card1
+    - card2
+    - card3
+    - card4
+    - card5
+    - card6
+    - addr1
+    - addr2
+    - P_emaildomain
+    - R_emaildomain
+    - DeviceType
+    - DeviceInfo
+    - TransactionHourCat    # строковая копия TransactionHour (подаётся и как числовой, и как категориальный, §2)
+    - TransactionDoW
+    - hasIdentity
+    - family: M
+    - family: id_categorical
+    # производные (02_feature_eda, §5)
+    - P_EmailSuffix
+    - P_EmailProviderGroup
+    - R_EmailSuffix
+    - R_EmailProviderGroup
+    - DeviceFamily
+    - BrowserFamily
+
+# ---------------------------------------------------------------------
+# D-признаки: резолюция версий (02_feature_eda, §3)
+# Источник: reports/av_d_features.csv
+# ---------------------------------------------------------------------
+d_features:
+  status: applied_from_av
+  resolution:          # auc_raw / auc_norm
+    D1:  raw           # 0.539 / 0.914
+    D2:  raw           # 0.533 / 0.723
+    D3:  raw           # 0.530 / 0.882
+    D4:  excluded      # 0.625 / 0.819
+    D5:  excluded      # 0.5502 / 0.837 
+    D6:  excluded      # 0.565 / 0.636
+    D7:  raw           # 0.527 / 0.573
+    D8:  raw           # 0.516 / 0.583
+    D9:  excluded      # 0.510 / 0.627 — исключён как дубль TransactionHour (02_feature_eda, §2)
+    D10: excluded      # 0.630 / 0.870
+    D11: excluded      # 0.594 / 0.729
+    D12: raw           # 0.516 / 0.594
+    D13: excluded      # 0.571 / 0.651
+    D14: excluded      # 0.564 / 0.631
+    D15: excluded      # 0.657 / 0.850
+
+# ---------------------------------------------------------------------
+# Производные категориальные: словари мапинга (02_feature_eda, §5).
+# Заморожены для всех экспериментов.
+# ---------------------------------------------------------------------
+derived:
+  provider_groups:
+    gmail: google
+    googlemail: google
+    hotmail: microsoft
+    outlook: microsoft
+    live: microsoft
+    msn: microsoft
+    yahoo: yahoo
+    ymail: yahoo
+    rocketmail: yahoo
+    icloud: apple
+    me: apple
+    mac: apple
+    aol: aol
+    aim: aol
+  device_rules:        # [подстрока, семейство], проверяются по порядку
+    - [windows, windows]
+    - [ios device, ios]
+    - [macos, macos]
+    - [sm-, samsung]
+    - ["sm ", samsung]
+    - [samsung, samsung]
+    - [gt-, samsung]
+    - [moto, motorola]
+    - [xt1, motorola]
+    - [huawei, huawei]
+    - [ale-, huawei]
+    - [hi6, huawei]
+    - [lg-, lg]
+    - ["rv:", firefox_ua]
+    - [trident, ie]
+    - [pixel, google]
+    - [nexus, google]
+    - [htc, htc]
+    - [asus, asus]
+    - [lenovo, lenovo]
+    - [linux, linux]
+
+# ---------------------------------------------------------------------
+# Модель: гиперпараметры фиксированы априори, одинаковы во всех экспериментах
+# ---------------------------------------------------------------------
+model:
+  type: catboost
+  task_type: CPU           
+  params:
+    loss_function: Logloss
+    eval_metric: AUC
+    depth: 8
+    learning_rate: 0.05
+    iterations: 5000
+    early_stopping_rounds: 200
+    random_seed: 42
+    has_time: true
+  # переобучение на всём train для сабмита: iterations из early stopping × множитель
+  full_train_iterations_multiplier: 1.15
+
+# ---------------------------------------------------------------------
+# Валидация (02_feature_eda, §6) — идентична во всех экспериментах
+# ---------------------------------------------------------------------
+validation:
+  holdout_quantile: 0.8
+  month_block_days: 30
+  drop_incomplete_last_block: true   # последний блок короче month_block_days отбрасывается
+  cv_skip_first_blocks: 2            # фолды валидируются на блоках 3, 4, 5
+  min_valid_rows: 30000              # фолд с меньшим valid отбрасывается с предупреждением
+
+# ---------------------------------------------------------------------
+# Adversarial validation по D-колонкам (задача 1 бэклога)
+# ---------------------------------------------------------------------
+adversarial_validation:
+  auc_pass_threshold: 0.55    # AUC <= порога => версия допущена
+  model_params:               # лёгкая модель, однопризнаковый классификатор train-vs-test
+    depth: 4
+    iterations: 200
+    learning_rate: 0.1
+    random_seed: 42
+
+# ---------------------------------------------------------------------
+# Стоп-критерий FPR фильтров Блума (бэклог bloom, задача 7): по eval-части сплита,
+# против fill^k; F — по различным ключам (двусторонний интервал), S — построчно
+# (верхняя граница). Уровень делится на общее число проверок прогона.
+# ---------------------------------------------------------------------
+fpr_check:
+  alpha: 0.05
+  correction: bonferroni
+
+# ---------------------------------------------------------------------
+# Дополнительные признаки экспериментов. В base пуст; переопределяется
+# в baseline.yaml (остаётся пустым), bloom.yaml, exact.yaml.
+# ---------------------------------------------------------------------
+extra_features: {}
