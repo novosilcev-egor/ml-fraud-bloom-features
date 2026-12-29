@@ -206,8 +206,9 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-# Claude
+# Agents
 CLAUDE.md
+AGENTS.md
 
 # Ignore all data by default
 data/*
